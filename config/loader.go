@@ -21,6 +21,11 @@ func (c *Config) Load(path string) error {
 	}
 	defer f.Close()
 
+	// Parse the whole file first so an invalid line leaves the config
+	// untouched (no partial application on error).
+	type kv struct{ key, value string }
+	var pairs []kv
+
 	scanner := bufio.NewScanner(f)
 	lineNum := 0
 	for scanner.Scan() {
@@ -38,10 +43,14 @@ func (c *Config) Load(path string) error {
 		if !ok {
 			return fmt.Errorf("config: invalid line %d in %s: %q", lineNum, path, line)
 		}
-		c.Set(key, value)
+		pairs = append(pairs, kv{key, value})
 	}
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf("config: read %s: %w", path, err)
+	}
+
+	for _, p := range pairs {
+		c.Set(p.key, p.value)
 	}
 	return nil
 }

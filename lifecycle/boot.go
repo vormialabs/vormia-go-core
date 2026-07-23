@@ -4,8 +4,12 @@ import "fmt"
 
 // Boot runs all boot hooks in priority order.
 // Stops at the first error and returns it. Marks the app as booted on success.
+// Concurrent Boot/Shutdown calls are serialized.
 func (a *App) Boot() error {
-	if a.booted {
+	a.lifecycleMu.Lock()
+	defer a.lifecycleMu.Unlock()
+
+	if a.booted.Load() {
 		return fmt.Errorf("lifecycle: app already booted")
 	}
 
@@ -15,6 +19,6 @@ func (a *App) Boot() error {
 		}
 	}
 
-	a.booted = true
+	a.booted.Store(true)
 	return nil
 }

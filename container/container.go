@@ -18,6 +18,10 @@ type binding struct {
 	instance  interface{}
 	singleton bool
 	resolved  bool
+	// inflight is non-nil while a goroutine is running this singleton's
+	// factory; it is closed when that resolution finishes (guarded by
+	// Container.mu).
+	inflight chan struct{}
 }
 
 // Container is a thread-safe dependency injection container.
@@ -26,15 +30,16 @@ type binding struct {
 type Container struct {
 	mu       sync.RWMutex
 	bindings map[string]*binding
-	// resolving tracks names currently being resolved (cycle detection).
-	resolving map[string]bool
+	// resolving tracks (service, goroutine) pairs currently being resolved,
+	// for per-goroutine cycle detection.
+	resolving map[resKey]bool
 }
 
 // New creates an empty Container.
 func New() *Container {
 	return &Container{
 		bindings:  make(map[string]*binding),
-		resolving: make(map[string]bool),
+		resolving: make(map[resKey]bool),
 	}
 }
 

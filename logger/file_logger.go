@@ -8,13 +8,37 @@ import (
 	"sync"
 )
 
+// closableWriter wraps a writer and becomes a no-op once closed, so log
+// writes racing with (or arriving after) Close never hit a closed file.
+type closableWriter struct {
+	mu     sync.Mutex
+	w      io.Writer
+	closed bool
+}
+
+func (cw *closableWriter) Write(p []byte) (int, error) {
+	cw.mu.Lock()
+	defer cw.mu.Unlock()
+	if cw.closed {
+		return len(p), nil
+	}
+	return cw.w.Write(p)
+}
+
+func (cw *closableWriter) close() {
+	cw.mu.Lock()
+	defer cw.mu.Unlock()
+	cw.closed = true
+}
+
 // FileLogger writes log lines to a file and mirrors them to stdout.
 // Inspired by union3's logs/error.log pattern.
 type FileLogger struct {
-	mu     sync.Mutex
-	file   *os.File
-	stdout io.Writer
-	inner  *StdoutLogger
+	mu       sync.Mutex
+	file     *os.File
+	fileSink *closableWriter
+	stdout   io.Writer
+	inner    *StdoutLogger
 }
 
 // NewFileLogger creates the parent directory if needed, opens path for append,
@@ -30,12 +54,15 @@ func NewFileLogger(path string) (*FileLogger, error) {
 		return nil, fmt.Errorf("logger: open %s: %w", path, err)
 	}
 
-	// MultiWriter so one write goes to both file and stdout.
-	mw := io.MultiWriter(f, os.Stdout)
+	sink := &closableWriter{w: f}
+	// MultiWriter so one write goes to both file and stdout. After Close,
+	// the file sink no-ops and lines still reach stdout.
+	mw := io.MultiWriter(sink, os.Stdout)
 	return &FileLogger{
-		file:   f,
-		stdout: os.Stdout,
-		inner:  NewWriterLogger(mw),
+		file:     f,
+		fileSink: sink,
+		stdout:   os.Stdout,
+		inner:    NewWriterLogger(mw),
 	}, nil
 }
 
@@ -64,13 +91,15 @@ func (l *FileLogger) Error(message string, err error, context map[string]interfa
 	l.inner.Error(message, err, context)
 }
 
-// Close closes the underlying log file.
+// Close stops file writes and closes the underlying log file.
+// Logging after Close is safe; lines go to stdout only.
 func (l *FileLogger) Close() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.file == nil {
 		return nil
 	}
+	l.fileSink.close()
 	err := l.file.Close()
 	l.file = nil
 	return err

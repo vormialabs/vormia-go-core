@@ -11,14 +11,18 @@ import (
 
 // Shutdown runs all shutdown hooks in reverse priority order.
 // Collects all errors with errors.Join so every hook still runs.
+// Concurrent Boot/Shutdown calls are serialized.
 func (a *App) Shutdown() error {
+	a.lifecycleMu.Lock()
+	defer a.lifecycleMu.Unlock()
+
 	var errs []error
 	for _, fn := range a.hooks.sortedShutdown() {
 		if err := fn(); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	a.booted = false
+	a.booted.Store(false)
 	if len(errs) == 0 {
 		return nil
 	}

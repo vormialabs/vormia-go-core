@@ -108,6 +108,10 @@ func (c *Config) GetBool(key string, def bool) bool {
 		}
 	case int:
 		return b != 0
+	case int64:
+		return b != 0
+	case float64:
+		return b != 0
 	default:
 		return def
 	}

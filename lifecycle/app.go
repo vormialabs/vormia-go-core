@@ -1,6 +1,9 @@
 package lifecycle
 
 import (
+	"sync"
+	"sync/atomic"
+
 	"github.com/vormialabs/vormia-go-core/config"
 	"github.com/vormialabs/vormia-go-core/container"
 	"github.com/vormialabs/vormia-go-core/logger"
@@ -12,7 +15,9 @@ type App struct {
 	config    *config.Config
 	logger    logger.Logger
 	hooks     *hookRegistry
-	booted    bool
+	// lifecycleMu serializes Boot and Shutdown.
+	lifecycleMu sync.Mutex
+	booted      atomic.Bool
 }
 
 // NewApp creates an App with a fresh container, empty config, and stdout logger.
@@ -54,7 +59,8 @@ func (a *App) SetConfig(c *config.Config) {
 	}
 }
 
-// Booted reports whether Boot has successfully completed.
+// Booted reports whether Boot has successfully completed. Safe to call from
+// any goroutine.
 func (a *App) Booted() bool {
-	return a.booted
+	return a.booted.Load()
 }

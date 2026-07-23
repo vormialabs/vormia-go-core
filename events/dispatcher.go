@@ -12,6 +12,16 @@ type EventDispatcher interface {
 type Dispatcher struct {
 	mu        sync.RWMutex
 	listeners map[string][]func(payload interface{})
+	// panicHandler is invoked when an async listener panics (see OnPanic).
+	panicHandler func(event string, recovered interface{})
+}
+
+// OnPanic registers a handler invoked whenever a DispatchAsync listener
+// panics. Without a handler, panics are recovered and discarded.
+func (d *Dispatcher) OnPanic(fn func(event string, recovered interface{})) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.panicHandler = fn
 }
 
 // NewDispatcher creates an empty Dispatcher.

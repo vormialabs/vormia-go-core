@@ -15,10 +15,10 @@ type hook struct {
 }
 
 type hookRegistry struct {
-	mu         sync.Mutex
-	boot       []hook
-	shutdown   []hook
-	nextOrder  int
+	mu        sync.Mutex
+	boot      []hook
+	shutdown  []hook
+	nextOrder int
 }
 
 func newHookRegistry() *hookRegistry {
