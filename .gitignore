@@ -11,6 +11,16 @@
 # Test binary, built with `go test -c`
 *.test
 
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Icon?
+ehthumbs.db
+Thumbs.db
+
 # Code coverage profiles and other test artifacts
 *.out
 coverage.*
@@ -30,3 +40,6 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Guide
+.guide
