@@ -1,20 +1,25 @@
 # Vormia Go Core
 
-Lightweight foundation for building scalable Go applications.
+Foundation layer for the Vormia ecosystem — dependency injection, config, logging, events, lifecycle, context, and errors.
 
-**vormia-go-core** provides essential infrastructure patterns used by the entire Vormia ecosystem: dependency injection, configuration management, logging, event dispatching, lifecycle hooks, context values, and error handling.
+**Status:** pre-release `v0.0.1` (versioned by [git tags](https://go.dev/doc/modules/version-numbers); not a stable 1.x API yet).  
+**Module:** `github.com/vormialabs/vormia-go-core` · **Go:** 1.21+ · **Deps:** standard library only.
 
-**Stdlib only** — no HTTP frameworks, no database drivers, no third-party dependencies.
+> Deep dive: [aiguide/GUIDE.md](aiguide/GUIDE.md) · AI / contributor rules: [aiguide/CURSOR_CODEX_MCP_GUIDE.md](aiguide/CURSOR_CODEX_MCP_GUIDE.md)
 
-## Features
+## What it provides
 
-- **Dependency Injection Container** — Register and resolve services (singleton or transient)
-- **Configuration Management** — Load from `.env` files and OS environment
-- **Logger Interface** — Stdout and file loggers with level filtering
-- **Event System** — Sync and async publish/subscribe
-- **Lifecycle Hooks** — Ordered boot and shutdown (with signal handling)
-- **Context Management** — Typed keys and request-scoped value bags
-- **Error Handling** — Wrapping, rich `Exception` type, logging handler
+| Package | Purpose |
+|---------|---------|
+| [`container`](container/) | DI: singleton + transient services, `ServiceProvider` |
+| [`config`](config/) | Key/value store from `.env` files and OS environment |
+| [`logger`](logger/) | Leveled logging (stdout, writer, or file) |
+| [`events`](events/) | Sync + async publish/subscribe |
+| [`lifecycle`](lifecycle/) | App with ordered boot/shutdown hooks and signal handling |
+| [`context`](context/) | Typed context keys + mutable request `ValueBag` |
+| [`errors`](errors/) | Wrap / `Exception` / pluggable `Handler` |
+
+No HTTP, database, or cache here — those belong in higher Vormia layers.
 
 ## Installation
 
@@ -22,147 +27,163 @@ Lightweight foundation for building scalable Go applications.
 go get github.com/vormialabs/vormia-go-core@v0.0.1
 ```
 
-## Quick Start
+Requires the tag to be published on the remote. Check available versions:
 
-### Dependency Injection
-
-```go
-package main
-
-import (
-    "fmt"
-    "github.com/vormialabs/vormia-go-core/container"
-)
-
-type UserRepository struct{}
-
-func (r *UserRepository) GetUser(id string) string {
-    return "User: " + id
-}
-
-func main() {
-    c := container.New()
-
-    // Singleton (factory runs once)
-    c.Register("userRepo", func() interface{} {
-        return &UserRepository{}
-    })
-
-    repo, _ := c.Resolve("userRepo")
-    userRepo := repo.(*UserRepository)
-
-    fmt.Println(userRepo.GetUser("123"))
-    // Output: User: 123
-}
+```bash
+git ls-remote --tags https://github.com/vormialabs/vormia-go-core.git
+go list -m -versions github.com/vormialabs/vormia-go-core
 ```
 
-### Configuration
+## Quick start
+
+### Application shell (recommended)
+
+Thin `main`: create `App`, load config, register hooks, boot, wait for signal.
 
 ```go
 package main
 
 import (
-    "fmt"
-    "github.com/vormialabs/vormia-go-core/config"
-)
+    "os"
 
-func main() {
-    cfg := config.New()
-    _ = cfg.Load(".env") // missing file is OK
-    cfg.LoadEnv()        // OS env wins over file values
-
-    dbHost := cfg.GetString("DB_HOST", "localhost")
-    dbPort := cfg.GetInt("DB_PORT", 5432)
-
-    fmt.Printf("Connecting to %s:%d\n", dbHost, dbPort)
-}
-```
-
-### Logging
-
-```go
-package main
-
-import (
-    "errors"
-    "github.com/vormialabs/vormia-go-core/logger"
-)
-
-func main() {
-    log := logger.NewStdoutLogger()
-    log.SetLevel(logger.LevelDebug)
-
-    log.Info("Application started", map[string]interface{}{
-        "version": "0.0.1",
-    })
-
-    log.Error("Something went wrong", errors.New("boom"), map[string]interface{}{
-        "userId": 123,
-    })
-}
-```
-
-### Events
-
-```go
-package main
-
-import (
-    "fmt"
-    "github.com/vormialabs/vormia-go-core/events"
-)
-
-func main() {
-    dispatcher := events.NewDispatcher()
-
-    dispatcher.Listen("user.created", func(payload interface{}) {
-        fmt.Println("User created:", payload)
-    })
-
-    dispatcher.Dispatch("user.created", map[string]string{
-        "userId": "123",
-        "email":  "user@example.com",
-    })
-}
-```
-
-### Application Lifecycle
-
-```go
-package main
-
-import (
-    "fmt"
     "github.com/vormialabs/vormia-go-core/lifecycle"
+    "github.com/vormialabs/vormia-go-core/logger"
 )
 
 func main() {
     app := lifecycle.NewApp()
 
-    app.OnBoot(func() error {
-        fmt.Println("Loading config...")
-        fmt.Println("Connecting to database...")
-        return nil
-    })
+    // File first, then OS env (OS wins).
+    _ = app.Config().Load(".env") // missing file is OK
+    app.Config().LoadEnv()
 
+    app.Logger().SetLevel(logger.ParseLevel(
+        app.Config().GetString("LOG_LEVEL", "info"),
+    ))
+
+    app.OnBoot(func() error {
+        return app.Config().Require("APP_NAME")
+    })
     app.OnShutdown(func() error {
-        fmt.Println("Closing connections...")
+        // close pools, flush loggers, etc.
         return nil
     })
 
     if err := app.Boot(); err != nil {
-        panic(err)
+        app.Logger().Error("boot failed", err, nil)
+        os.Exit(1)
     }
-    defer app.Shutdown()
 
-    // Or block until Ctrl+C / SIGTERM:
-    // app.WaitForSignal()
+    // Blocks on SIGINT/SIGTERM, then runs Shutdown in reverse order.
+    _ = app.WaitForSignal()
 }
 ```
 
-## Core Interfaces
+### Dependency injection
 
-### Container
+```go
+c := container.New()
+
+// Singleton — factory runs once.
+_ = c.Register("userRepo", func() interface{} {
+    return &UserRepository{}
+})
+
+// Transient — fresh instance every Resolve.
+_ = c.RegisterTransient("requestID", func() interface{} {
+    return newID()
+})
+
+repo, err := c.Resolve("userRepo")
+if err != nil {
+    // match *container.ErrNotFound / *container.ErrCyclicDependency with errors.As
+    panic(err)
+}
+userRepo := repo.(*UserRepository)
+```
+
+Wire modules with `ServiceProvider` (`Register` then `Boot` via `RegisterProviders`).
+
+### Configuration
+
+```go
+cfg := config.New()
+_ = cfg.Load(".env")
+cfg.LoadEnv()
+
+port := cfg.GetInt("PORT", 8080)
+debug := cfg.GetBool("APP_DEBUG", false)
+name := cfg.GetString("APP_NAME", "vormia")
+err := cfg.Require("DB_HOST", "DB_USER") // one error listing all missing keys
+```
+
+Typed getters never fail — they return the default when missing or unparsable.
+
+### Logging
+
+```go
+log := logger.NewStdoutLogger()
+log.SetLevel(logger.LevelDebug)
+
+log.Info("started", map[string]interface{}{"version": "0.0.1"})
+log.Error("failed", err, map[string]interface{}{"user_id": 123})
+
+// Production: append to file and mirror to stdout.
+fileLog, _ := logger.NewFileLogger("logs/app.log")
+defer fileLog.Close()
+```
+
+Depend on the `logger.Logger` interface, not a concrete type. Also available: `NewWriterLogger(w)` for tests.
+
+### Events
+
+```go
+d := events.NewDispatcher()
+
+d.OnPanic(func(event string, recovered interface{}) {
+    // required if you use DispatchAsync — otherwise panics are silent
+})
+
+d.Listen("user.created", func(payload interface{}) {
+    // sync handlers run in registration order
+})
+
+d.Dispatch("user.created", user)
+
+w := d.DispatchAsync("user.created", user)
+w.Wait() // optional
+```
+
+### Context values
+
+```go
+import vctx "github.com/vormialabs/vormia-go-core/context"
+
+const UserIDKey = vctx.Key("user_id")
+
+ctx := vctx.WithValue(vctx.Background(), UserIDKey, "u-42")
+
+bag := vctx.NewValueBag()
+ctx = vctx.WithBag(ctx, bag)
+if b := vctx.BagFrom(ctx); b != nil {
+    b.Set("trace_id", "abc")
+}
+```
+
+### Errors
+
+```go
+err := errors.Wrap(cause, "loading user")
+
+ex := errors.NewException("payment failed", "PAY_DECLINED").
+    WithCause(gatewayErr).
+    With("order_id", 1234)
+
+handler := errors.NewLoggingHandler(app.Logger())
+handler.Handle(ex)
+```
+
+## Core contracts
 
 ```go
 type ServiceContainer interface {
@@ -170,27 +191,7 @@ type ServiceContainer interface {
     Resolve(name string) (interface{}, error)
     Get(name string, defaultValue interface{}) interface{}
 }
-```
 
-Also: `RegisterTransient`, `Has`, `ServiceProvider`, `RegisterProviders`.
-
-### Config
-
-```go
-// *config.Config methods:
-Get(key string) interface{}
-Set(key string, value interface{})
-Load(path string) error
-LoadEnv()
-GetString(key, def string) string
-GetInt(key string, def int) int
-GetBool(key string, def bool) bool
-Require(keys ...string) error
-```
-
-### Logger
-
-```go
 type Logger interface {
     Debug(message string, context map[string]interface{})
     Info(message string, context map[string]interface{})
@@ -198,56 +199,53 @@ type Logger interface {
     Error(message string, err error, context map[string]interface{})
     SetLevel(level Level)
 }
-```
 
-Implementations: `NewStdoutLogger()`, `NewFileLogger(path)`.
-
-### EventDispatcher
-
-```go
 type EventDispatcher interface {
     Listen(event string, callback func(payload interface{}))
     Dispatch(event string, payload interface{})
 }
 ```
 
-Also: `ListenTo`, `DispatchAsync`, `Forget`, `HasListeners`.
+Also notable:
 
-## Package Structure
+- **container:** `RegisterTransient`, `Has`, `ServiceProvider`, `RegisterProviders`
+- **config:** `Load` / `LoadEnv`, typed getters, `Require`, `All`, `Has`
+- **logger:** `ParseLevel`, `NewFileLogger`, `NewWriterLogger`
+- **events:** `OnPanic`, `ListenTo`, `DispatchAsync`, `Forget`, `HasListeners`
+- **lifecycle:** `OnBoot` / `OnShutdown` (+ priority variants), `WaitForSignal`
+
+## Design notes
+
+- **Thread-safe by default** — container, config, dispatcher, loggers, value bag, hooks.
+- **Fail fast on boot** — first boot-hook error aborts; shutdown runs every hook and joins errors.
+- **Config load order** — `Load(".env")` then `LoadEnv()` so OS wins.
+- **No magic** — string-keyed services and explicit factories (no reflection autowiring).
+
+## Package layout
 
 ```
 vormia-go-core/
 ├── go.mod
 ├── README.md
-├── container/     # DI container + ServiceProvider
-├── config/        # Config store, .env loader, Require()
-├── logger/        # Logger interface, stdout + file
-├── events/        # Dispatcher, Listener, async emit
-├── lifecycle/     # App boot/shutdown hooks + signals
-├── context/       # Typed keys + ValueBag
-└── errors/        # Wrap, Exception, Handler
+├── aiguide/           # GUIDE.md + AI contributor rules
+├── container/
+├── config/
+├── logger/
+├── events/
+├── lifecycle/
+├── context/
+└── errors/
 ```
 
-## Testing
+## Development
 
 ```bash
-go test ./...
+go build ./...
 go vet ./...
+gofmt -l .                 # must print nothing
+go test ./...
+go test -race -count=2 ./...
 ```
-
-## Use Cases
-
-**Use vormia-go-core if you need:**
-- Dependency injection without external frameworks
-- Simple but powerful configuration management
-- Unified logging across your application
-- Event-driven architecture
-- Application lifecycle management
-- Foundation for building larger frameworks
-
-**Standalone usage:** Absolutely. You can use core in any Go application.
-
-**With Vormia Framework:** This is the foundation for `vormia-go`, which adds HTTP routing, auth, validation, database, cache, and more.
 
 ## License
 
