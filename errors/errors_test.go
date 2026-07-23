@@ -5,8 +5,8 @@ import (
 	stderrors "errors"
 	"testing"
 
-	"github.com/vormialabs/vormia-go-core/v2/errors"
-	"github.com/vormialabs/vormia-go-core/v2/logger"
+	"github.com/vormialabs/vormia-go-core/errors"
+	"github.com/vormialabs/vormia-go-core/logger"
 )
 
 func TestWrapAndIs(t *testing.T) {

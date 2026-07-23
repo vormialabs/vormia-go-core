@@ -3,7 +3,7 @@ package context_test
 import (
 	"testing"
 
-	vctx "github.com/vormialabs/vormia-go-core/v2/context"
+	vctx "github.com/vormialabs/vormia-go-core/context"
 )
 
 func TestWithValue(t *testing.T) {

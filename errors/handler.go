@@ -1,6 +1,6 @@
 package errors
 
-import "github.com/vormialabs/vormia-go-core/v2/logger"
+import "github.com/vormialabs/vormia-go-core/logger"
 
 // Handler processes errors (e.g. log them, report to a tracker).
 type Handler interface {

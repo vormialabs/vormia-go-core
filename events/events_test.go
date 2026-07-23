@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vormialabs/vormia-go-core/v2/events"
+	"github.com/vormialabs/vormia-go-core/events"
 )
 
 func TestListenAndDispatch(t *testing.T) {

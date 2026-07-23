@@ -19,7 +19,7 @@ Lightweight foundation for building scalable Go applications.
 ## Installation
 
 ```bash
-go get github.com/vormialabs/vormia-go-core/v2@v2.0.0
+go get github.com/vormialabs/vormia-go-core@v0.0.1
 ```
 
 ## Quick Start
@@ -31,7 +31,7 @@ package main
 
 import (
     "fmt"
-    "github.com/vormialabs/vormia-go-core/v2/container"
+    "github.com/vormialabs/vormia-go-core/container"
 )
 
 type UserRepository struct{}
@@ -63,7 +63,7 @@ package main
 
 import (
     "fmt"
-    "github.com/vormialabs/vormia-go-core/v2/config"
+    "github.com/vormialabs/vormia-go-core/config"
 )
 
 func main() {
@@ -85,7 +85,7 @@ package main
 
 import (
     "errors"
-    "github.com/vormialabs/vormia-go-core/v2/logger"
+    "github.com/vormialabs/vormia-go-core/logger"
 )
 
 func main() {
@@ -93,7 +93,7 @@ func main() {
     log.SetLevel(logger.LevelDebug)
 
     log.Info("Application started", map[string]interface{}{
-        "version": "2.0.0",
+        "version": "0.0.1",
     })
 
     log.Error("Something went wrong", errors.New("boom"), map[string]interface{}{
@@ -109,7 +109,7 @@ package main
 
 import (
     "fmt"
-    "github.com/vormialabs/vormia-go-core/v2/events"
+    "github.com/vormialabs/vormia-go-core/events"
 )
 
 func main() {
@@ -133,7 +133,7 @@ package main
 
 import (
     "fmt"
-    "github.com/vormialabs/vormia-go-core/v2/lifecycle"
+    "github.com/vormialabs/vormia-go-core/lifecycle"
 )
 
 func main() {

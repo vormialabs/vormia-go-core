@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vormialabs/vormia-go-core/v2/logger"
+	"github.com/vormialabs/vormia-go-core/logger"
 )
 
 func TestStdoutLoggerLevels(t *testing.T) {

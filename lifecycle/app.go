@@ -1,9 +1,9 @@
 package lifecycle
 
 import (
-	"github.com/vormialabs/vormia-go-core/v2/config"
-	"github.com/vormialabs/vormia-go-core/v2/container"
-	"github.com/vormialabs/vormia-go-core/v2/logger"
+	"github.com/vormialabs/vormia-go-core/config"
+	"github.com/vormialabs/vormia-go-core/container"
+	"github.com/vormialabs/vormia-go-core/logger"
 )
 
 // App owns the application container and ordered boot/shutdown hooks.

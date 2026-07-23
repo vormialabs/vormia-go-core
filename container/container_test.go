@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/vormialabs/vormia-go-core/v2/container"
+	"github.com/vormialabs/vormia-go-core/container"
 )
 
 func TestRegisterAndResolve(t *testing.T) {

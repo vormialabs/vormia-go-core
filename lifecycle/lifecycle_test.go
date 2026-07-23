@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/vormialabs/vormia-go-core/v2/lifecycle"
-	"github.com/vormialabs/vormia-go-core/v2/logger"
+	"github.com/vormialabs/vormia-go-core/lifecycle"
+	"github.com/vormialabs/vormia-go-core/logger"
 )
 
 func TestBootAndShutdownOrder(t *testing.T) {

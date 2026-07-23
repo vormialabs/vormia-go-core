@@ -1,3 +1,3 @@
-module github.com/vormialabs/vormia-go-core/v2
+module github.com/vormialabs/vormia-go-core
 
 go 1.26.4

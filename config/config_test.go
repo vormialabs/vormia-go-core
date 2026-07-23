@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/vormialabs/vormia-go-core/v2/config"
+	"github.com/vormialabs/vormia-go-core/config"
 )
 
 func TestSetGet(t *testing.T) {
