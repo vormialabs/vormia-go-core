@@ -2,7 +2,7 @@
 
 Foundation layer for the Vormia ecosystem — dependency injection, config, logging, events, lifecycle, context, and errors.
 
-**Status:** pre-release `v0.0.1` (versioned by [git tags](https://go.dev/doc/modules/version-numbers); not a stable 1.x API yet).  
+**Status:** stable `v1.0.0` (versioned by [git tags](https://go.dev/doc/modules/version-numbers)).  
 **Module:** `github.com/vormialabs/vormia-go-core` · **Go:** 1.21+ · **Deps:** standard library only.
 
 > Deep dive: [aiguide/GUIDE.md](aiguide/GUIDE.md) · AI / contributor rules: [aiguide/CURSOR_CODEX_MCP_GUIDE.md](aiguide/CURSOR_CODEX_MCP_GUIDE.md)
@@ -24,7 +24,7 @@ No HTTP, database, or cache here — those belong in higher Vormia layers.
 ## Installation
 
 ```bash
-go get github.com/vormialabs/vormia-go-core@v0.0.1
+go get github.com/vormialabs/vormia-go-core@v1.0.0
 ```
 
 Requires the tag to be published on the remote. Check available versions:

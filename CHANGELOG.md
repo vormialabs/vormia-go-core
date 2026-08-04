@@ -5,6 +5,34 @@ All notable changes to `vormia-go-core` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.0] - 2026-08-04
+
+First stable release. The public API of the foundation packages is now considered
+stable under [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+### Added
+
+- Full Vormia app scaffolding examples in the README (PostgreSQL default, optional
+  MySQL / SQLite / Redis swaps, Chi driver wiring).
+- AI guide section covering typical consumer `main` structure and when not to call
+  `lifecycle.WaitForSignal` under a kernel `Run`.
+
+### Stable packages
+
+- **container** — DI with singleton + transient bindings, `ServiceProvider`,
+  single-flight resolution, cycle detection, panic-safe factories
+- **config** — `.env` + OS environment loading with typed getters
+- **logger** — leveled logging (stdout, writer, file)
+- **events** — sync + async dispatch with panic observation via `OnPanic`
+- **lifecycle** — ordered boot/shutdown hooks and signal handling
+- **context** — typed context keys + mutable request `ValueBag`
+- **errors** — wrap / `Exception` / pluggable `Handler`
+
+### Requirements
+
+- Go 1.21+
+- Standard library only (no third-party module dependencies)
+
 ## [v0.0.2] - 2026-07-28
 
 ### Added
@@ -64,5 +92,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **logger:** `Logger` interface with stdout and file (mirrored to stdout)
     implementations.
 
+[v1.0.0]: https://github.com/vormialabs/vormia-go-core/compare/v0.0.2...v1.0.0
 [v0.0.2]: https://github.com/vormialabs/vormia-go-core/compare/v0.0.1...v0.0.2
 [v0.0.1]: https://github.com/vormialabs/vormia-go-core/releases/tag/v0.0.1
