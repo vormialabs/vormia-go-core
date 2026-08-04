@@ -36,46 +36,155 @@ go list -m -versions github.com/vormialabs/vormia-go-core
 
 ## Quick start
 
-### Application shell (recommended)
+### Full Vormia app (copy this)
 
-Thin `main`: create `App`, load config, register hooks, boot, wait for signal.
+End-state `main.go` after wiring core with `vormia-go`, Chi, and a database. **PostgreSQL is the default.** Also `go get` the framework and drivers you use:
+
+```bash
+go get github.com/vormialabs/vormia-go
+go get github.com/vormialabs/vormia-go-driver-chi
+go get github.com/vormialabs/vormia-go-driver-postgresql
+# optional swaps: ...-mysql | ...-sqlite | ...-redis
+```
+
+Remove pieces you do not need (e.g. drop DB/`WithDB` for a router-only app). Kernel apps: **do not** also call `lifecycle.WaitForSignal` — `k.Run` owns SIGINT/SIGTERM.
 
 ```go
 package main
 
 import (
-    "os"
+	"net/http"
 
-    "github.com/vormialabs/vormia-go-core/lifecycle"
-    "github.com/vormialabs/vormia-go-core/logger"
+	chi "github.com/vormialabs/vormia-go-driver-chi"
+	postgres "github.com/vormialabs/vormia-go-driver-postgresql"
+
+	"github.com/vormialabs/vormia-go-core/config"
+	"github.com/vormialabs/vormia-go-core/logger"
+	"github.com/vormialabs/vormia-go/app"
+	"github.com/vormialabs/vormia-go/contract"
 )
 
 func main() {
-    app := lifecycle.NewApp()
+	// Load .env, then OS env (OS wins if both set)
+	cfg := config.New()
+	_ = cfg.Load(".env")
+	cfg.LoadEnv()
 
-    // File first, then OS env (OS wins).
-    _ = app.Config().Load(".env") // missing file is OK
-    app.Config().LoadEnv()
+	log := logger.NewStdoutLogger()
+	log.SetLevel(logger.ParseLevel(cfg.GetString("LOG_LEVEL", "info")))
+	log.Info("starting", map[string]interface{}{
+		"app": cfg.GetString("APP_NAME", "storage-engine"),
+	})
 
-    app.Logger().SetLevel(logger.ParseLevel(
-        app.Config().GetString("LOG_LEVEL", "info"),
-    ))
+	db, err := postgres.Open(postgres.Config{
+		Host:     cfg.GetString("DB_HOST", "localhost"),
+		User:     cfg.GetString("DB_USER", "app"),
+		Password: cfg.GetString("DB_PASSWORD", "secret"),
+		Database: cfg.GetString("DB_NAME", "storage-engine"),
+	})
+	if err != nil {
+		panic(err)
+	}
 
-    app.OnBoot(func() error {
-        return app.Config().Require("APP_NAME")
-    })
-    app.OnShutdown(func() error {
-        // close pools, flush loggers, etc.
-        return nil
-    })
+	k := app.New(chi.New(), app.WithDB(db))
 
-    if err := app.Boot(); err != nil {
-        app.Logger().Error("boot failed", err, nil)
-        os.Exit(1)
-    }
+	k.Routes(func(r contract.Router) {
+		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte("ok"))
+		})
+	})
 
-    // Blocks on SIGINT/SIGTERM, then runs Shutdown in reverse order.
-    _ = app.WaitForSignal()
+	if err := k.Run(":8080"); err != nil {
+		panic(err)
+	}
+}
+```
+
+### Swap database
+
+Replace the Postgres import + `Open` block. The rest of `main` stays the same; handlers still see `contract.Database`.
+
+#### MySQL
+
+```go
+import mysql "github.com/vormialabs/vormia-go-driver-mysql"
+
+db, err := mysql.Open(mysql.Config{
+	Host:     cfg.GetString("DB_HOST", "localhost"),
+	User:     cfg.GetString("DB_USER", "app"),
+	Password: cfg.GetString("DB_PASSWORD", "secret"),
+	Database: cfg.GetString("DB_NAME", "app"),
+})
+```
+
+#### SQLite
+
+```go
+import sqlite "github.com/vormialabs/vormia-go-driver-sqlite"
+
+db, err := sqlite.Open(sqlite.Config{
+	Path:        cfg.GetString("DB_PATH", "app.db"),
+	ForeignKeys: true,
+})
+```
+
+### Optional Redis cache
+
+Add alongside the database (or alone with `app.WithCache` only):
+
+```go
+import redis "github.com/vormialabs/vormia-go-driver-redis"
+
+cache, err := redis.Open(redis.Config{
+	Addr: cfg.GetString("REDIS_ADDR", "localhost:6379"),
+})
+if err != nil {
+	panic(err)
+}
+
+k := app.New(chi.New(), app.WithDB(db), app.WithCache(cache))
+```
+
+### Core-only shell (no HTTP/DB)
+
+Thin `main` using only this package: create `App`, load config, register hooks, boot, wait for signal. Use this when you are **not** running the `vormia-go` kernel.
+
+```go
+package main
+
+import (
+	"os"
+
+	"github.com/vormialabs/vormia-go-core/lifecycle"
+	"github.com/vormialabs/vormia-go-core/logger"
+)
+
+func main() {
+	app := lifecycle.NewApp()
+
+	// File first, then OS env (OS wins).
+	_ = app.Config().Load(".env") // missing file is OK
+	app.Config().LoadEnv()
+
+	app.Logger().SetLevel(logger.ParseLevel(
+		app.Config().GetString("LOG_LEVEL", "info"),
+	))
+
+	app.OnBoot(func() error {
+		return app.Config().Require("APP_NAME")
+	})
+	app.OnShutdown(func() error {
+		// close pools, flush loggers, etc.
+		return nil
+	})
+
+	if err := app.Boot(); err != nil {
+		app.Logger().Error("boot failed", err, nil)
+		os.Exit(1)
+	}
+
+	// Blocks on SIGINT/SIGTERM, then runs Shutdown in reverse order.
+	_ = app.WaitForSignal()
 }
 ```
 

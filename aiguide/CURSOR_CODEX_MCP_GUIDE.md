@@ -4,7 +4,7 @@ Instructions for AI coding assistants (Cursor, GitHub Copilot, OpenAI Codex, Cla
 
 Use this file two ways:
 
-1. **Consuming the package** — copy the [Rules of Use](#rules-of-use) into your project's AI rules file so generated code uses the package correctly.
+1. **Consuming the package** — copy the [Rules of Use](#rules-of-use) into your project's AI rules file so generated code uses the package correctly. For a full app scaffold, follow [Typical consumer main](#typical-consumer-main-vormia-stack).
 2. **Contributing to this repo** — point your AI tool at this file directly; the [Contributor Rules](#contributor-rules) and [Commands](#commands) sections apply.
 
 ### Where to put these rules
@@ -27,6 +27,70 @@ Use this file two ways:
 - Seven packages: `container` (DI), `config` (env/config store), `logger` (leveled logging), `events` (pub/sub), `lifecycle` (app boot/shutdown), `context` (typed keys + ValueBag), `errors` (wrapping + Exception).
 - Everything mutable is thread-safe. Factories, hooks, and listeners run user code *outside* internal locks.
 - Full API semantics: see [GUIDE.md](GUIDE.md). Quick-starts: see [README.md](README.md).
+
+---
+
+## Typical consumer main (Vormia stack)
+
+When scaffolding a full Vormia app, generate this shape. **PostgreSQL is the default DB.** Also require `vormia-go`, `vormia-go-driver-chi`, and the chosen DB/cache drivers — they are not part of this module. Strip unused pieces (e.g. no DB → omit `Open` / `WithDB`). Kernel apps: **do not** also wire `lifecycle.WaitForSignal` — `k.Run` owns SIGINT/SIGTERM.
+
+```go
+package main
+
+import (
+	"net/http"
+
+	chi "github.com/vormialabs/vormia-go-driver-chi"
+	postgres "github.com/vormialabs/vormia-go-driver-postgresql"
+
+	"github.com/vormialabs/vormia-go-core/config"
+	"github.com/vormialabs/vormia-go-core/logger"
+	"github.com/vormialabs/vormia-go/app"
+	"github.com/vormialabs/vormia-go/contract"
+)
+
+func main() {
+	cfg := config.New()
+	_ = cfg.Load(".env")
+	cfg.LoadEnv()
+
+	log := logger.NewStdoutLogger()
+	log.SetLevel(logger.ParseLevel(cfg.GetString("LOG_LEVEL", "info")))
+	log.Info("starting", map[string]interface{}{
+		"app": cfg.GetString("APP_NAME", "storage-engine"),
+	})
+
+	db, err := postgres.Open(postgres.Config{
+		Host:     cfg.GetString("DB_HOST", "localhost"),
+		User:     cfg.GetString("DB_USER", "app"),
+		Password: cfg.GetString("DB_PASSWORD", "secret"),
+		Database: cfg.GetString("DB_NAME", "storage-engine"),
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	k := app.New(chi.New(), app.WithDB(db))
+
+	k.Routes(func(r contract.Router) {
+		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte("ok"))
+		})
+	})
+
+	if err := k.Run(":8080"); err != nil {
+		panic(err)
+	}
+}
+```
+
+### Driver swaps (replace the Postgres `Open` + import)
+
+- **MySQL:** `mysql "github.com/vormialabs/vormia-go-driver-mysql"` → `mysql.Open(mysql.Config{Host, User, Password, Database})`
+- **SQLite:** `sqlite "github.com/vormialabs/vormia-go-driver-sqlite"` → `sqlite.Open(sqlite.Config{Path, ForeignKeys: true})`
+- **Redis (optional cache):** `redis "github.com/vormialabs/vormia-go-driver-redis"` → `redis.Open(redis.Config{Addr})` then `app.New(chi.New(), app.WithDB(db), app.WithCache(cache))`
+
+Handlers always use `contract.Database` / `contract.Cache` — only `main` names a concrete driver.
 
 ---
 
@@ -73,7 +137,8 @@ Rules for AI-generated code that consumes this package.
 
 ### Lifecycle
 
-- `main` should be thin: create `App`, load config, register providers/hooks, `Boot()`, `WaitForSignal()`.
+- **Core-only apps** (no `vormia-go` kernel): thin `main` — create `lifecycle.NewApp()`, load config, register providers/hooks, `Boot()`, `WaitForSignal()`.
+- **Kernel apps** (`vormia-go`): open drivers → `app.New` → `Routes` → `k.Run`. Do **not** also call `lifecycle.WaitForSignal` — that double-handles SIGINT/SIGTERM. See [Typical consumer main](#typical-consumer-main-vormia-stack).
 - Boot hooks: lower priority runs first. Shutdown runs in reverse — acquire in boot order, release in reverse automatically.
 - Boot hooks return an error to abort startup (fail fast). Shutdown hooks always all run; errors are joined.
 - Call `SetLogger`/`SetConfig` during setup only, before `Boot`.
