@@ -224,6 +224,9 @@ port := cfg.GetInt("PORT", 8080)
 debug := cfg.GetBool("APP_DEBUG", false)
 name := cfg.GetString("APP_NAME", "vormia")
 err := cfg.Require("DB_HOST", "DB_USER") // one error listing all missing keys
+
+// Prefixed is generic — any prefix (DB_, CACHE_, MAIL_, …). Prefix is stripped from keys.
+group := cfg.Prefixed("DB_MYSQL2_") // map[string]string{"HOST": "...", "PORT": "3306", ...}
 ```
 
 Typed getters never fail — they return the default when missing or unparsable.

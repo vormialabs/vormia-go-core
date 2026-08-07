@@ -135,3 +135,30 @@ func TestAll(t *testing.T) {
 		t.Fatal("All should be a copy")
 	}
 }
+
+func TestPrefixed(t *testing.T) {
+	os.Setenv("DB_HOST", "bare-default") // the "default" connection
+	os.Setenv("DB_MYSQL2_HOST", "mysql2-host")
+	os.Setenv("DB_MYSQL2_PORT", "3306")
+	t.Cleanup(func() {
+		os.Unsetenv("DB_HOST")
+		os.Unsetenv("DB_MYSQL2_HOST")
+		os.Unsetenv("DB_MYSQL2_PORT")
+	})
+
+	c := config.New()
+	c.LoadEnv()
+
+	g := c.Prefixed("DB_MYSQL2_")
+
+	if g["HOST"] != "mysql2-host" {
+		t.Fatalf("HOST: got %q want mysql2-host", g["HOST"])
+	}
+	if g["PORT"] != "3306" {
+		t.Fatalf("PORT: got %q want 3306", g["PORT"])
+	}
+	// Isolation: the bare DB_HOST must NOT bleed into the mysql2 group.
+	if g["HOST"] == "bare-default" {
+		t.Fatal("bare DB_HOST leaked into DB_MYSQL2_ group")
+	}
+}

@@ -127,3 +127,22 @@ func (c *Config) All() map[string]interface{} {
 	}
 	return out
 }
+
+// Prefixed returns every key/value whose key begins with prefix, with the
+// prefix removed from the returned keys. It is domain-neutral: it has no
+// knowledge of databases, cache, or any other concept — callers give it a
+// prefix, it gives back a flat map.
+//
+//	cfg.Prefixed("DB_MYSQL2_") -> {"HOST": "...", "PORT": "3306", ...}
+func (c *Config) Prefixed(prefix string) map[string]string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	out := make(map[string]string)
+	for k, v := range c.data {
+		if strings.HasPrefix(k, prefix) {
+			out[strings.TrimPrefix(k, prefix)] = fmt.Sprint(v)
+		}
+	}
+	return out
+}
