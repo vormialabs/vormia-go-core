@@ -118,6 +118,8 @@ Rules for AI-generated code that consumes this package.
 - Use typed getters with sane defaults (`GetInt`, `GetBool`, `GetString`); never parse raw `Get` output by hand.
 - Validate required keys once at startup with `cfg.Require("KEY1", "KEY2")` inside a boot hook.
 - A missing `.env` file is not an error — do not "fix" that.
+- For namespaced groups of keys, use `cfg.Prefixed("PREFIX_")` — it returns a `map[string]string` with the prefix stripped. Prefer this over filtering `All()` by hand.
+- `Prefixed` is domain-neutral. Do **not** add `Connection` / `DBConfig` / driver types or encode `DB_<NAME>_*` rules in this module — that belongs in `vormia-go`. Core only reads keys by prefix.
 
 ### Logger
 
@@ -194,3 +196,4 @@ Definition of done for any change: build + vet + gofmt clean, full test suite pa
 - "Add a `user.created` listener that sends a welcome email asynchronously, with panic reporting through the app logger."
 - "Wire a new `PAYMENTS_API_KEY` config value: require it at boot, expose it through the container."
 - "Write a table-driven test for `GetBool` covering string, int64, and float64 inputs."
+- "Read a secondary config group with `cfg.Prefixed(\"DB_MYSQL2_\")` and assert bare `DB_*` keys do not leak in."

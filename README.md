@@ -2,17 +2,17 @@
 
 Foundation layer for the Vormia ecosystem — dependency injection, config, logging, events, lifecycle, context, and errors.
 
-**Status:** stable `v1.0.0` (versioned by [git tags](https://go.dev/doc/modules/version-numbers)).  
+**Status:** stable `v1.1.0` (versioned by [git tags](https://go.dev/doc/modules/version-numbers)).  
 **Module:** `github.com/vormialabs/vormia-go-core` · **Go:** 1.21+ · **Deps:** standard library only.
 
-> Deep dive: [aiguide/GUIDE.md](aiguide/GUIDE.md) · AI / contributor rules: [aiguide/CURSOR_CODEX_MCP_GUIDE.md](aiguide/CURSOR_CODEX_MCP_GUIDE.md)
+> Deep dive: [aiguide/GUIDE.md](aiguide/GUIDE.md) · AI / contributor rules: [aiguide/CURSOR_CODEX_MCP_GUIDE.md](aiguide/CURSOR_CODEX_MCP_GUIDE.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
 ## What it provides
 
 | Package | Purpose |
 |---------|---------|
 | [`container`](container/) | DI: singleton + transient services, `ServiceProvider` |
-| [`config`](config/) | Key/value store from `.env` files and OS environment |
+| [`config`](config/) | Key/value store from `.env` / OS env; typed getters + `Prefixed` |
 | [`logger`](logger/) | Leveled logging (stdout, writer, or file) |
 | [`events`](events/) | Sync + async publish/subscribe |
 | [`lifecycle`](lifecycle/) | App with ordered boot/shutdown hooks and signal handling |
@@ -24,7 +24,7 @@ No HTTP, database, or cache here — those belong in higher Vormia layers.
 ## Installation
 
 ```bash
-go get github.com/vormialabs/vormia-go-core@v1.0.0
+go get github.com/vormialabs/vormia-go-core@v1.1.0
 ```
 
 Requires the tag to be published on the remote. Check available versions:
@@ -230,6 +230,7 @@ group := cfg.Prefixed("DB_MYSQL2_") // map[string]string{"HOST": "...", "PORT": 
 ```
 
 Typed getters never fail — they return the default when missing or unparsable.
+`Prefixed` only includes keys that start with the given prefix (bare keys like `DB_HOST` never appear under `Prefixed("DB_MYSQL2_")`).
 
 ### Logging
 

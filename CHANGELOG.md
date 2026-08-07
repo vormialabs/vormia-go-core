@@ -5,6 +5,21 @@ All notable changes to `vormia-go-core` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.1.0] - 2026-08-07
+
+### Added
+
+- **config:** `Prefixed(prefix string) map[string]string` — returns every key that
+  starts with `prefix`, with the prefix stripped from the returned keys. Domain-
+  neutral (usable for `DB_`, `CACHE_`, `MAIL_`, or any other namespace). Higher
+  layers (e.g. `vormia-go`) can use it to read named config groups without core
+  encoding database or connection concepts.
+
+### Documentation
+
+- README Configuration section documents `Prefixed`; status / install pin updated to `v1.1.0`.
+- `aiguide/GUIDE.md` and `aiguide/CURSOR_CODEX_MCP_GUIDE.md` updated with `Prefixed` usage and AI rules (keep core DB-agnostic).
+
 ## [v1.0.0] - 2026-08-04
 
 First stable release. The public API of the foundation packages is now considered
@@ -92,6 +107,7 @@ stable under [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **logger:** `Logger` interface with stdout and file (mirrored to stdout)
     implementations.
 
+[v1.1.0]: https://github.com/vormialabs/vormia-go-core/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/vormialabs/vormia-go-core/compare/v0.0.2...v1.0.0
 [v0.0.2]: https://github.com/vormialabs/vormia-go-core/compare/v0.0.1...v0.0.2
 [v0.0.1]: https://github.com/vormialabs/vormia-go-core/releases/tag/v0.0.1

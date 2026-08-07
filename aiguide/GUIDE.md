@@ -7,7 +7,7 @@ This guide explains what each package in `vormia-go-core` does, how it works int
 | Package | Purpose |
 |---|---|
 | `container` | Dependency injection (singleton + transient services, providers) |
-| `config` | Key/value configuration from `.env` files and OS environment |
+| `config` | Key/value configuration from `.env` / OS env; typed getters + `Prefixed` |
 | `logger` | Leveled logging to stdout or file |
 | `events` | Sync and async publish/subscribe |
 | `lifecycle` | App object with ordered boot/shutdown hooks and signal handling |
@@ -76,6 +76,9 @@ port := cfg.GetInt("PORT", 8080)
 debug := cfg.GetBool("APP_DEBUG", false)
 name := cfg.GetString("APP_NAME", "vormia")
 err := cfg.Require("DB_HOST", "DB_USER")  // one error listing all missing keys
+
+// Prefixed: all keys under a prefix, prefix stripped (generic — not DB-specific).
+group := cfg.Prefixed("DB_MYSQL2_") // {"HOST": "...", "PORT": "3306", ...}
 ```
 
 ### How it works
@@ -84,6 +87,7 @@ err := cfg.Require("DB_HOST", "DB_USER")  // one error listing all missing keys
 - **Precedence is call order** — later calls overwrite earlier keys. The conventional order is `Load(".env")` then `LoadEnv()` so real environment variables win.
 - **Typed getters never fail** — they return the provided default when the key is missing or unparsable. `GetInt` accepts `int`, `int64`, `float64`, and numeric strings. `GetBool` accepts `bool`, numbers (non-zero = true), and the strings `true/false`, `1/0`, `yes/no`, `on/off` (case-insensitive).
 - `Get` returns the raw `interface{}`; `All` returns a shallow copy of the map; `Has` distinguishes "missing" from "set to empty".
+- **`Prefixed(prefix)`** returns a new `map[string]string` of every key that starts with `prefix`, with that prefix removed from the returned keys. Values are stringified (`fmt.Sprint`). Bare keys that do not share the prefix are never included (e.g. `DB_HOST` does not appear in `Prefixed("DB_MYSQL2_")`). Core does **not** encode naming conventions for databases or connections — callers choose the prefix; higher layers (`vormia-go`) own any `DB_<NAME>_*` rules.
 
 ---
 
